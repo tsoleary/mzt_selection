@@ -1,0 +1,214 @@
+# ------------------------------------------------------------------------------
+# Conceptual figure
+# TS O'Leary
+# ------------------------------------------------------------------------------
+
+# Load libraries
+library(tidyverse)
+source(here::here("src/functions.R"))
+
+# Colors for plotting
+colors_genotypes <- c(
+  "#FFD100", 
+  "#154734", 
+  colorspace::desaturate("#8a8c1a", amount = 0.5)
+)
+
+
+# Directional selection -----
+# Means
+n_par <- 100
+n_f2 <- 1000
+mean_par <- 2.5
+sd_par <- 0.175
+
+# Set up full data
+set.seed(1); dat <- 
+  tibble(
+    genotype = c(rep("Vermont", n_par), 
+                 rep("St. Kitts", n_par), 
+                 rep("F2", n_f2)),
+    counts = c(rnorm(n_par, mean = -mean_par, sd = sd_par), 
+               rnorm(n_par, mean = mean_par, sd = sd_par), 
+               rnorm(n_f2, mean = 0, sd = 1))
+)
+
+# Sample samples from the above distribution
+sample_n <- c(F2 = 9, `St. Kitts` = 3, Vermont = 3)
+set.seed(1); dat_plot <- dat |> 
+  group_by(genotype) |> 
+  group_modify(~ {slice_sample(.x, n = sample_n[.y$genotype])}) |> 
+  ungroup()
+
+# Check if data is significant
+v_test(
+  parent1 = dat_plot |> filter(genotype == "Vermont") |> pull(counts),
+  parent2 = dat_plot |> filter(genotype == "St. Kitts") |> pull(counts),
+  F2 = dat_plot |> filter(genotype == "F2") |> pull(counts),
+  n_perm = 20000,
+  estimate_heritability = FALSE,
+  cross_design_const  = 0.5)[1:3]
+
+v_test_nonparametric(
+  parent1 = dat_plot |> filter(genotype == "Vermont") |> pull(counts),
+  parent2 = dat_plot |> filter(genotype == "St. Kitts") |> pull(counts),
+  F2 = dat_plot |> filter(genotype == "F2") |> pull(counts),
+  n_perm = 20000)[-c(6)]
+
+# Plot directional selection
+set.seed(4); p_dir <- dat |> 
+  ggplot(aes(x = counts, 
+             fill = genotype, 
+             color = genotype)) +
+  geom_density(
+    data = filter(dat, genotype == "F2"),
+    aes(y = after_stat(scaled)),
+    adjust = 5,
+    alpha = 0.75) +
+  geom_density(
+    data = filter(dat, genotype != "F2"),
+    aes(y = after_stat(scaled) * 0.3),
+    adjust = 5,
+    alpha = 0.75) +
+  annotate(geom = "text",
+           x = -0, y = 0.75,
+           label = expression("F"[2]),
+           color = "grey20") +
+  annotate(geom = "text",
+           x = -2.65, y = 0.35,
+           label = "Vermont",
+           color = "grey20") +
+  annotate(geom = "text",
+           x = 2.65, y = 0.35,
+           label = "St. Kitts",
+           color = "grey20") +
+  geom_point(data = dat_plot,
+             aes(x = counts, 
+                 y = -0.05),
+             shape = 21,
+             alpha = 0.75,
+             color = "grey80",
+             size = 4) +
+  labs(title = "      Directional selection") +
+  scale_fill_manual(values = colors_genotypes[c(3, 1, 2)]) +
+  scale_color_manual(values = colors_genotypes[c(3, 1, 2)]) +
+  scale_x_continuous(limits = c(-3.4, 3.4)) +
+  theme_minimal() +
+  theme(legend.title = element_blank(),
+        axis.text.y = element_blank(),
+        axis.title.y = element_blank(),
+        axis.title.x = element_blank(),
+        axis.text.x = element_blank(),
+        legend.position = "none")
+
+
+# Stabilizing selection -----
+
+# Means
+n_par <- 100
+n_f2 <- 1000
+mean_par <- 0
+sd_par <- 0.5
+
+# Create distribution
+set.seed(1); dat <- 
+  tibble(
+    genotype = c(rep("Vermont", n_par), 
+                 rep("St. Kitts", n_par), 
+                 rep("F2", n_f2)),
+    counts = c(rnorm(n_par, mean = -mean_par, sd = sd_par), 
+               rnorm(n_par, mean = mean_par, sd = sd_par), 
+               rnorm(n_f2, mean = 0, sd = 1))
+  )
+
+# Sample samples from the above distribution
+sample_n <- c(F2 = 9, `St. Kitts` = 3, Vermont = 3)
+set.seed(1); dat_plot <- dat |> 
+  group_by(genotype) |> 
+  group_modify(~ {slice_sample(.x, n = sample_n[.y$genotype])}) |> 
+  ungroup()
+
+# Check if data is significant
+v_test(
+  parent1 = dat_plot |> filter(genotype == "Vermont") |> pull(counts),
+  parent2 = dat_plot |> filter(genotype == "St. Kitts") |> pull(counts),
+  F2 = dat_plot |> filter(genotype == "F2") |> pull(counts),
+  n_perm = 20000,
+  estimate_heritability = FALSE,
+  cross_design_const  = 0.5)[1:3]
+
+v_test_nonparametric(
+  parent1 = dat_plot |> filter(genotype == "Vermont") |> pull(counts),
+  parent2 = dat_plot |> filter(genotype == "St. Kitts") |> pull(counts),
+  F2 = dat_plot |> filter(genotype == "F2") |> pull(counts),
+  n_perm = 20000)[-c(6)]
+
+# Plot directional selection
+set.seed(5); p_stab <- dat |> 
+  ggplot(aes(x = counts, 
+             fill = genotype, 
+             color = genotype)) +
+  geom_density(
+    data = filter(dat, genotype == "F2"),
+    aes(y = after_stat(scaled)),
+    adjust = 5,
+    alpha = 0.75) +
+  geom_density(
+    data = filter(dat, genotype != "F2"),
+    aes(y = after_stat(scaled) * 0.3),
+    adjust = 5,
+    alpha = 0.75) +
+  annotate(geom = "text",
+           x = -0, y = 0.75,
+           label = expression("F"[2]),
+           color = "grey20") +
+  annotate(geom = "text",
+           x = 1, y = 0.25,
+           label = "Vermont",
+           color = "grey20") +
+  annotate(geom = "text",
+           x = -1, y = 0.25,
+           label = "St. Kitts",
+           color = "grey20") +
+  geom_point(data = dat_plot,
+             aes(x = counts, 
+                 y = -0.05),
+             shape = 21,
+             alpha = 0.75,
+             color = "grey80",
+             size = 4) +
+  labs(title = "      Stablizing selection") +
+  scale_fill_manual(values = colors_genotypes[c(3, 1, 2)]) +
+  scale_color_manual(values = colors_genotypes[c(3, 1, 2)]) +
+  scale_x_continuous(limits = c(-3.4, 3.4)) +
+  theme_minimal() +
+  theme(legend.title = element_blank(),
+        axis.text.y = element_blank(),
+        axis.title.y = element_blank(),
+        axis.title.x = element_blank(),
+        axis.text.x = element_blank(),
+        legend.position = "none")
+
+
+
+# Grid together
+cowplot::plot_grid(
+  p_dir,
+  p_stab,
+  nrow = 1,
+  labels = c("C", "D")
+)
+
+# Save 
+ggsave(
+  here::here("output/figs/conceptual/selection_test.svg"),
+  height = 2.5,
+  width = 6,
+  units = "in"
+)
+ggsave(
+  here::here("output/figs/conceptual/selection_test.png"),
+  height = 2.5,
+  width = 6,
+  units = "in"
+)
