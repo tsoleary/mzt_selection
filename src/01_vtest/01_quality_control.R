@@ -91,7 +91,6 @@ saveRDS(genes_zygotic, here::here("output/genes_to_test/zygotic.rds"))
 
 gene_stage <- dat_raw |> 
   filter(counts > 0) |> 
-  #filter(!(sample %in% outlier_zygotic_samples)) |> 
   distinct(gene, stage) 
 
 gene_stage |> 
@@ -236,7 +235,7 @@ dat_tally_counts |>
 
 dat_tally_counts %>%
   { t.test(n_genes ~ stage, data = .) } |>   
-  tidy()
+  broom::tidy()
 
 dat_tally_counts |> 
   group_by(stage) |> 
@@ -271,10 +270,10 @@ p_m_gene_hist <- dat_raw |>
   scale_y_continuous(name = "Number of genes", 
                      limits = c(0, 1400),
                      breaks = c(0, 250, 500, 750, 1000, 1250)) +
-  scale_x_continuous(name = "Sum of counts across all Bownes' stage 2 samples",
-                     transform = "log10",
-                     labels = scales::comma,
-                     breaks = c(0, 10, 100, 1000, 10000, 100000, 1000000))
+  scale_x_continuous(transform = "log10",
+                     breaks = c(1, 10, 100, 1000, 10000, 100000, 1000000),
+                     labels = c("1", "10", "100", "1,000", "10k", "100k", "1M"),
+                     name = "Sum of counts across all maternal samples")
 
 dat_raw |> 
   filter(stage == "maternal") |> 
@@ -294,11 +293,10 @@ p_z_gene_hist <- dat_raw |>
   scale_y_continuous(name = "Number of genes", 
                      limits = c(0, 1400),
                      breaks = c(0, 250, 500, 750, 1000, 1250)) +
-  scale_x_continuous(name = "Sum of counts across all Bownes' stage 5 samples",
-                     transform = "log10",
-                     labels = scales::comma,
-                     breaks = c(0, 10, 100, 1000, 10000, 100000, 1000000))
-
+  scale_x_continuous(transform = "log10",
+                     breaks = c(1, 10, 100, 1000, 10000, 100000, 1000000),
+                     labels = c("1", "10", "100", "1,000", "10k", "100k", "1M"),
+                     name = "Sum of counts across all zygotic samples")
 dat_raw |> 
   filter(stage == "zygotic") |> 
   group_by(gene) |> 
@@ -328,6 +326,11 @@ sf1 <- cowplot::plot_grid(
   sf1_bottom,
   nrow = 2,
   rel_heights = c(2.5, 1)
+)
+
+saveRDS(
+  sf1,
+  here::here("output/figs/qc/sf1.rds")
 )
 
 # Save

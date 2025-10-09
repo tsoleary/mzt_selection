@@ -41,14 +41,6 @@ set.seed(1); dat_plot <- dat |>
   ungroup()
 
 # Check if data is significant
-v_test(
-  parent1 = dat_plot |> filter(genotype == "Vermont") |> pull(counts),
-  parent2 = dat_plot |> filter(genotype == "St. Kitts") |> pull(counts),
-  F2 = dat_plot |> filter(genotype == "F2") |> pull(counts),
-  n_perm = 20000,
-  estimate_heritability = FALSE,
-  cross_design_const  = 0.5)[1:3]
-
 v_test_nonparametric(
   parent1 = dat_plot |> filter(genotype == "Vermont") |> pull(counts),
   parent2 = dat_plot |> filter(genotype == "St. Kitts") |> pull(counts),
@@ -102,13 +94,39 @@ set.seed(4); p_dir <- dat |>
         legend.position = "none")
 
 
+p_dir_box <- dat_plot |>
+  mutate(genotype = 
+           factor(genotype, levels = c("St. Kitts", "F2", "Vermont"))) |>
+  ggplot(aes(y = counts,
+             x = genotype,
+             fill = genotype),
+         color = "grey80") +
+  geom_boxplot(alpha = 0.75) +
+  ggbeeswarm::geom_beeswarm(shape = 21,
+                            size = 4,
+                            cex = 3,
+                            alpha = 0.75) +
+  scale_fill_manual(values = colors_genotypes[c(1, 3, 2)]) +
+  scale_y_continuous(name = "Normalized counts",
+                     labels = c()) +
+  scale_x_discrete(labels = c("St. Kitts", expression(F[2]),
+                              "Vermont")) +
+  theme_minimal(base_size = 16) +
+  theme(legend.title = element_blank(),
+        axis.title.x = element_blank(),
+        axis.title.y = element_blank(),
+        strip.text = element_text(face = "bold.italic"),
+        strip.background = element_rect(fill = "grey90", color = "grey90"),
+        legend.position = "none") 
+
+
 # Stabilizing selection -----
 
 # Means
-n_par <- 100
-n_f2 <- 1000
+n_par <- 10
+n_f2 <- 100
 mean_par <- 0
-sd_par <- 0.5
+sd_par <- 0.25
 
 # Create distribution
 set.seed(1); dat <- 
@@ -129,14 +147,6 @@ set.seed(1); dat_plot <- dat |>
   ungroup()
 
 # Check if data is significant
-v_test(
-  parent1 = dat_plot |> filter(genotype == "Vermont") |> pull(counts),
-  parent2 = dat_plot |> filter(genotype == "St. Kitts") |> pull(counts),
-  F2 = dat_plot |> filter(genotype == "F2") |> pull(counts),
-  n_perm = 20000,
-  estimate_heritability = FALSE,
-  cross_design_const  = 0.5)[1:3]
-
 v_test_nonparametric(
   parent1 = dat_plot |> filter(genotype == "Vermont") |> pull(counts),
   parent2 = dat_plot |> filter(genotype == "St. Kitts") |> pull(counts),
@@ -190,9 +200,35 @@ set.seed(5); p_stab <- dat |>
         legend.position = "none")
 
 
+p_stab_box <- dat_plot |>
+  mutate(genotype = 
+           factor(genotype, levels = c("St. Kitts", "F2", "Vermont"))) |>
+  ggplot(aes(y = counts,
+             x = genotype,
+             fill = genotype),
+         color = "grey80") +
+  geom_boxplot(alpha = 0.75) +
+  ggbeeswarm::geom_beeswarm(shape = 21,
+                            size = 4,
+                            cex = 3,
+                            alpha = 0.75) +
+  scale_fill_manual(values = colors_genotypes[c(1, 3, 2)]) +
+  scale_y_continuous(name = "Normalized counts",
+                     labels = c()) +
+  scale_x_discrete(labels = c("St. Kitts", expression(F[2]),
+                              "Vermont")) +
+  theme_minimal(base_size = 16) +
+  theme(legend.title = element_blank(),
+        axis.title.x = element_blank(),
+        axis.title.y = element_blank(),
+        strip.text = element_text(face = "bold.italic"),
+        strip.background = element_rect(fill = "grey90", color = "grey90"),
+        legend.position = "none") 
+
+
 
 # Grid together
-cowplot::plot_grid(
+p_den <- cowplot::plot_grid(
   p_dir,
   p_stab,
   nrow = 1,
@@ -201,14 +237,59 @@ cowplot::plot_grid(
 
 # Save 
 ggsave(
-  here::here("output/figs/conceptual/selection_test.svg"),
+  plot = p_den,
+  here::here("output/figs/conceptual/selection_test_density.svg"),
   height = 2.5,
   width = 6,
   units = "in"
 )
 ggsave(
-  here::here("output/figs/conceptual/selection_test.png"),
+  plot = p_den,
+  here::here("output/figs/conceptual/selection_test_density.png"),
   height = 2.5,
+  width = 6,
+  units = "in"
+)
+
+# Grid together
+p_box <- cowplot::plot_grid(
+  p_dir_box,
+  p_stab_box,
+  nrow = 1
+)
+
+
+# Save 
+ggsave(
+  plot = p_box,
+  here::here("output/figs/conceptual/selection_test_box.svg"),
+  height = 2.5,
+  width = 6,
+  units = "in"
+)
+ggsave(
+  plot = p_box,
+  here::here("output/figs/conceptual/selection_test_box.png"),
+  height = 2.5,
+  width = 6,
+  units = "in"
+)
+
+cowplot::plot_grid(
+  p_den, 
+  p_box,
+  nrow = 2
+)
+
+ggsave(
+  here::here("output/figs/conceptual/selection_test_box_density.svg"),
+  height = 5,
+  width = 6,
+  units = "in"
+)
+ggsave(
+  here::here("output/figs/conceptual/selection_test_box_density.png"),
+  height = 5,
   width = 6,
   units = "in"
 )

@@ -3,111 +3,19 @@
 # TS O'Leary
 # ------------------------------------------------------------------------------
 
-# Function: v_test -------------------------------------------------------------
-# Description: Fraser’s variance test for selection
-# Inputs: 
-#   parent1, parent2, F2: numeric vectors of the expression values
-#   n_perm: number of permutations -- defaults to 10000
-#   heritability: broad-sense heritability of trait -- defaults to 1
-#   cross_design_const: a constant to account for crossing design 
-#      named c in Fraser 2020 -- defaults to 0.5 for diploid F2 cross
-# Outputs: v, p-value, v_perms: see below
-#   v: v = (σ²_par − (σ²_p1/4n_p1) - (σ²_p2/4n_p2)) / (σ²_F2 * H² * c)
-#   p_value_dir: directional selection p-value
-#   p_value_stab: stabilizing selection p-value
-#   v_perms: vector of permutated v’s -- length = n_perm
-
-v_test <- function(parent1, 
-                   parent2, 
-                   F2, 
-                   n_perm = 10000,
-                   estimate_heritability = FALSE,
-                   cross_design_const = 0.5) {
-  
-  ### Numerator calculations ----
-  
-  # Number of replicates in parental lines
-  n1 <- length(parent1); n2 <- length(parent2)
-  
-  # Means of parental lines
-  m1 <- mean(parent1); m2 <- mean(parent2)
-  
-  # Between‐strain variance (two means): (m1−m2)^2 / 4
-  var_par <- (m1 - m2)^2 / 4
-  
-  # Small‐sample bias correction
-  bias_correction <- var(parent1) / (4 * n1) + var(parent2) / (4 * n2)
-  
-  # Corrected parental variance -- floored at zero
-  numerator <- max(var_par - bias_correction, 0)
-  
-  ### Denominator calculations ----
-  # Variance of F2 segregants
-  var_F2 <- var(F2)
-  
-  # Heritability estimate
-  if (estimate_heritability) {
-    heritability <- max(
-      (var_F2 - mean(var(parent1), var(parent2))) / var_F2,
-      0)
-  } else {
-   heritability <- 1 
-  }
-  
-  # Denominator
-  denominator<- var_F2 * heritability * cross_design_const
-  
-  ### V-test statistic observed ----
-  v <- numerator / denominator
-  
-  # Create empty vectors for v-test permutation calculations
-  v_perms  <- numeric(n_perm)
-  
-  # Permutation loop
-  for(i in seq_len(n_perm)) {
-    
-    # Sample p1 and p2 from F2
-    p1_perm <- sample(F2, size = n1, replace = TRUE)
-    p2_perm <- sample(F2, size = n2, replace = TRUE)
-    
-    # Recompute stats on permuted labels
-    m1_perm <- mean(p1_perm); m2_perm <- mean(p2_perm)
-    var_par_perm <- (m1_perm - m2_perm)^2 / 4
-    bias_correction_perm <- var(p1_perm) / (4 * n1) + var(p2_perm) / (4 * n2)
-    numerator_perm <- max(var_par_perm - bias_correction_perm, 0)
-    v_perm <- numerator_perm / denominator
-    v_perms[i] <- v_perm
-  }
-  
-  ### p-value calculation ----
-  # Count fraction of permutated vs with greater deviation than observed
-  p_value_dir <- mean(v_perms >= v)
-  p_value_stab <- mean(v_perms <= v)
-  
-  # Return a list of the output values
-  list(v = v,
-       heritability = heritability,
-       p_value_dir = p_value_dir,
-       p_value_stab = p_value_stab,
-       v_perms = v_perms)
-  
-} ### End of function -----
-
-
 # Function: v_test_nonparametric -----------------------------------------------
 # Description: Fraser’s variance test for selection -- nonparametric test
 #    adapted from Kern et al. 2021
 # Inputs: 
 #   parent1, parent2, F2: numeric vectors of the expression values
 #   n_perm: number of permutations -- defaults to 10000
-#   heritability: broad-sense heritability of trait -- defaults to 1
-#   cross_design_const: a constant to account for crossing design 
-#      named c in Fraser 2020 -- defaults to 0.5 for diploid F2 cross
-# Outputs: v, p-value, v_perms: see below
-#   v: v = (σ²_par − (σ²_p1/4n_p1) - (σ²_p2/4n_p2)) / (σ²_F2 * H² * c)
-#   p_value_dir: directional selection p-value
-#   p_value_stab: stabilizing selection p-value
-#   v_perms: vector of permutated v’s -- length = n_perm
+# Outputs: 
+#   obs_kw: observed Kruskal-Wallis test statistic
+#   p_value: of K-W test
+#   selection_type: directional or stablizing
+#   med_par_spread: Median parental spread
+#   med_f2_spread: median F2 spread
+#   null_kw: permuted Kruskal-Wallis test statistics
 
 v_test_nonparametric <- function(parent1, 
                                  parent2,
@@ -118,12 +26,15 @@ v_test_nonparametric <- function(parent1,
   F2_mean <- mean(F2)
   spread_F2 <- abs(F2 - F2_mean)
   
-  ### Calculate spread of parental lines ----
-  spread_par <- vapply(seq_along(parent1), function(i) {
-    pair_mean <- mean(c(parent1[i], parent2[i]))
-    abs(c(parent1[i], parent2[i]) - pair_mean)
-  }, numeric(2))
-  spread_par <- as.numeric(spread_par)
+  ### Calculate spread of parental lines via all non-repeating pairings ----
+  m <- length(parent1)
+  spread_par <- unlist(lapply(seq_len(m), function(k) {
+    idx2 <- ((seq_len(m) + k - 2) %% m) + 1
+    p1_k <- parent1
+    p2_k <- parent2[idx2]
+    pair_m <- (p1_k + p2_k) / 2
+    c(abs(p1_k - pair_m), abs(p2_k - pair_m))
+  }))
   
   # Observed KW statistic comparing two distributions
   obs_kw <- kruskal.test(list(spread_par, spread_F2))$statistic
@@ -141,19 +52,25 @@ v_test_nonparametric <- function(parent1,
   }
   
   ### p-value calculation ----
-  # Count fraction of permutated KW with greater deviation than observed KW
-  p_value_dir <- mean(perm_stats >= obs_kw)
-  p_value_stab <- mean(perm_stats <= obs_kw)
+  p_value <- mean(perm_stats >= obs_kw)
+  
+  # decide stabilizing vs directional by median of the spread values
+  med_par_spread <- median(spread_par)
+  med_f2_spread  <- median(spread_F2)
+  selection_type <- ifelse(med_par_spread < med_f2_spread, 
+                           "stabilizing", "directional")
   
   # Return a list of the output values
-  list(obs_kw = obs_kw,
-       null_kw = perm_stats,
-       p_value_dir = p_value_dir,
-       p_value_stab = p_value_stab)
+  list(
+    obs_kw = obs_kw,
+    p_value = p_value,
+    selection_type = selection_type,
+    med_par_spread = med_par_spread,
+    med_f2_spread = med_f2_spread,
+    null_kw = perm_stats
+  )
   
 } ### End of function -----
-
-
 
 # Function: epistasis ----------------------------------------------------------
 # Description: Calculate epistasis adapted from Kern et al. 2021
@@ -161,7 +78,8 @@ v_test_nonparametric <- function(parent1,
 #   parent1, parent2, F2: numeric vectors of the expression values
 #   n_perm: number of permutations -- defaults to 10000
 # Outputs: epistasis
-#   epistasis: delta ca
+#   mean_f2, mean_sk, mean_vt: means of F2, SK, and VT lines
+#   delta: delta
 #   t: test statistic
 #   p-value: p-value 
 #   t_perms:vector of permutated t’s -- length = n_perm
@@ -219,6 +137,9 @@ epistasis <- function(parent1,
   
   # Return results
   list(
+    mean_f2 = mf2,
+    mean_sk = m1,
+    mean_vt = m2,
     delta = delta,
     t = t,
     p_value = p_value,

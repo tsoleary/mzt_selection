@@ -124,6 +124,21 @@ sex_degs_chr_tally <- res |>
   tally() |> 
   arrange(desc(n))
 
+# Chromosome sex specific plots
+p_chr <- sex_degs_chr_tally |> 
+  mutate(chromosome_name = factor(chromosome_name,
+                                  levels = c("2L", "2R", "3L", "3R",
+                                             "X", "Y"))) |> 
+  filter(!is.na(chromosome_name)) |> 
+  ggplot() +
+  geom_col(aes(x = chromosome_name, 
+               y = n),
+           color = "grey20",
+           fill = "grey80") +
+  labs(y = "Number of sex-specific genes") +
+  theme_minimal() +
+  theme(axis.title.x = element_blank())
+
 # Save a per chr tally of DEGs
 saveRDS(
   sex_degs_chr_tally,
@@ -177,20 +192,21 @@ p_violin <- res_plot |>
 cowplot::plot_grid(
   p_msl_sxl,
   p_violin,
+  p_chr,
   nrow = 1,
-  rel_widths = c(1.5, 1),
-  labels = c("A", "B")
+  rel_widths = c(1.5, 1, 0.75),
+  labels = c("A", "B", "C")
 )
 
 ggsave(
   here::here("output/figs/sex/sf4.pdf"),
   width = 8,
-  height = 4,
+  height = 3,
   units = "in"
 )
 ggsave(
   here::here("output/figs/sex/sf4.png"),
   width = 8,
-  height = 4,
+  height = 3,
   units = "in"
 )

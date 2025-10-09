@@ -1,5 +1,5 @@
 # ------------------------------------------------------------------------------
-# Compile results from the v-test and the 
+# Compile results from the v-test and epistasis statistics
 # TS O'Leary
 # ------------------------------------------------------------------------------
 
@@ -7,45 +7,19 @@
 library(tidyverse)
 
 # Load data
-dat_raw <- readRDS(
-  here::here("data/processed/counts/dat_raw.rds")
-) 
-maternal_h2_1 <- readRDS(
-  here::here("output/v_test/parametric/h2_1/maternal.rds")
-)
-zygotic_h2_1 <- readRDS(
-  here::here("output/v_test/parametric/h2_1/zygotic.rds")
-) 
-zygotic_filt_h2_1 <- readRDS(
-  here::here("output/v_test/parametric/h2_1/zygotic_filt.rds")
-) 
-maternal_h2_est <- readRDS(
-  here::here("output/v_test/parametric/h2_est/maternal.rds")
-)
-zygotic_h2_est <- readRDS(
-  here::here("output/v_test/parametric/h2_est/zygotic.rds")
-) 
-zygotic_filt_h2_est <- readRDS(
-  here::here("output/v_test/parametric/h2_est/zygotic_filt.rds")
-) 
-maternal_np <- readRDS(
-  here::here("output/v_test/nonparametric/maternal.rds")
-)
-zygotic_np <- readRDS(
-  here::here("output/v_test/nonparametric/zygotic.rds")
-) 
-zygotic_filt_np <- readRDS(
-  here::here("output/v_test/nonparametric/zygotic_filt.rds")
-) 
-maternal_epi <- readRDS(
-  here::here("output/epistasis/maternal.rds")) |> 
-  select(-contains("res"))
-zygotic_epi <- readRDS(
-  here::here("output/epistasis/zygotic.rds")) |> 
-  select(-contains("res"))
-zygotic_filt_epi <- readRDS(
-  here::here("output/epistasis/zygotic_filt.rds")) |> 
-  select(-contains("res"))
+dat_raw <- readRDS(here::here("data/processed/counts/dat_raw.rds"))
+maternal <- readRDS(here::here("output/v_test/maternal.rds")) |> 
+  select(-contains("res"), -c("par1", "par2", "f2"))
+zygotic <- readRDS(here::here("output/v_test/zygotic.rds"))  |> 
+  select(-contains("res"), -c("par1", "par2", "f2"))
+zygotic_filt <- readRDS(here::here("output/v_test/zygotic_filt.rds"))  |> 
+  select(-contains("res"), -c("par1", "par2", "f2"))
+maternal_epi <- readRDS(here::here("output/epistasis/maternal.rds")) |> 
+  select(-contains("res"), -c("par1", "par2", "f2"))
+zygotic_epi <- readRDS(here::here("output/epistasis/zygotic.rds")) |> 
+  select(-contains("res"), -c("par1", "par2", "f2"))
+zygotic_filt_epi <- readRDS(here::here("output/epistasis/zygotic_filt.rds")) |> 
+  select(-contains("res"), -c("par1", "par2", "f2"))
 
 # Zygotic exclusions ----
 # Samples to potentially exclude from zygotic samples for v-test
@@ -57,39 +31,13 @@ genes_sex_specific <- readRDS(
   here::here("output/sex/genes_sex_specific.rds")
 )
 
-
 # Combine maternal ----
-maternal <- full_join(
-  maternal_h2_1,
-  maternal_h2_est, 
-  by = c("gene", "gene_symbol"),
-  suffix = c("", ".h2_est")) |> 
-  full_join(
-    maternal_np, 
-    by = c("gene", "gene_symbol"),
-    suffix = c(".h2_1", ".np")) |> 
-  full_join(
+maternal_all <- full_join(
+    maternal,
     maternal_epi, 
     by = c("gene", "gene_symbol"),
     suffix = c("", ".epi")) |> 
-  select(-contains("v_res"),
-         -contains("f2"),
-         -contains("par")) |> 
-  dplyr::rename("t.epi" = "t",
-                "p_value.epi" = "p_value",
-                "v.h2_1" = "v") |> 
-  select(-heritability) |> 
-  mutate(adj_p_value.epi = p.adjust(p_value.epi, method = "BH"),
-         adj_p_value_shapiro = p.adjust(p_value_shapiro, method = "BH")) |> 
-  mutate(normal = adj_p_value_shapiro > 0.05) |> 
-  mutate(pval_stab_h2_1_combined = ifelse(normal, p_value_stab.h2_1, p_value_stab.np),
-         pval_dir_h2_1_combined = ifelse(normal, p_value_dir.h2_1, p_value_dir.np),
-         pval_stab_h2_est_combined = ifelse(normal, p_value_stab.h2_est, p_value_stab.np),
-         pval_dir_h2_est_combined = ifelse(normal, p_value_dir.h2_est, p_value_dir.np)) |> 
-  mutate(adj_p_stab_h2_1 = p.adjust(pval_stab_h2_1_combined, method = "BH"),
-         adj_p_dir_h2_1 = p.adjust(pval_dir_h2_1_combined, method = "BH"),
-         adj_p_stab_h2_est = p.adjust(pval_stab_h2_est_combined, method = "BH"),
-         adj_p_dir_h2_est = p.adjust(pval_dir_h2_est_combined, method = "BH"))
+  dplyr::rename("t.epi" = "t")
 
 # Count the number of non-zero samples per gene
 maternal_tally <- dat_raw |> 
@@ -106,85 +54,84 @@ maternal_tally <- dat_raw |>
   mutate(n_total = sum(n_F2, n_SK, n_VT))
 
 # Combine with tally
-maternal_all <- left_join(
-  maternal,
+maternal_all_tally <- left_join(
+  maternal_all,
   maternal_tally,
-  by = "gene"
-)
+  by = "gene") |> 
+  select(gene, gene_symbol, contains("n_"), everything()) |> 
+  filter(n_total == 15) |> 
+  select(-starts_with("n_")) |>
+  mutate(padj.epi = p.adjust(p_value.epi, method = "BH"),
+         padj = p.adjust(p_value, method = "BH")) |> 
+  mutate(sig_dir = 
+           ifelse(padj < 0.05 & selection_type == "directional", TRUE, FALSE),
+         sig_stab = 
+           ifelse(padj < 0.05 & selection_type == "stabilizing", TRUE, FALSE)) |> 
+  mutate(selection_type = case_when(!sig_dir & !sig_stab ~ "neutral evolution",
+                                    .default = selection_type)) |> 
+  mutate(dir_dir = case_when(
+    selection_type == "directional" & mean_sk > mean_vt ~ "sk_high",
+    selection_type == "directional" & mean_sk < mean_vt ~ "vt_high"))
 
 # Save results
 saveRDS(
-  maternal_all,
+  maternal_all_tally,
   here::here("output/v_test/summary/maternal.rds")
 )
 write_csv(
-  maternal,
+  maternal_all_tally,
   here::here("output/v_test/summary/maternal.csv")
 )
 
-maternal |> 
-  filter(adj_p_dir_h2_est < 0.05) |> 
-  select(gene_symbol)
-
 # Save files for go analysis
 write_tsv(
-  maternal |> 
+  maternal_all_tally |> 
     select(gene_symbol),
-  here::here("output/go/maternal_gene_set_go.txt"),
+  here::here("output/go/maternal_genes_go.txt"),
   col_names = FALSE
 )
 write_tsv(
-  maternal |> 
-    filter(adj_p_dir_h2_est < 0.05) |> 
+  maternal_all_tally |> 
+    filter(sig_stab) |> 
     select(gene_symbol),
-  here::here("output/go/maternal_gene_sig_h2_est_go.txt"),
+  here::here("output/go/maternal_stab_go.txt"),
   col_names = FALSE
 )
 write_tsv(
-  maternal |> 
-    filter(adj_p_dir_h2_1 < 0.05) |> 
+  maternal_all_tally |> 
+    filter(sig_dir) |> 
     select(gene_symbol),
-  here::here("output/go/maternal_gene_sig_h2_1_go.txt"),
+  here::here("output/go/maternal_dir_go.txt"),
   col_names = FALSE
 )
+write_tsv(
+  maternal_all_tally |> 
+    filter(dir_dir == "sk_high") |> 
+    select(gene_symbol),
+  here::here("output/go/maternal_dir_sk_high_go.txt"),
+  col_names = FALSE
+)
+write_tsv(
+  maternal_all_tally |> 
+    filter(dir_dir == "vt_high") |> 
+    select(gene_symbol),
+  here::here("output/go/maternal_dir_vt_high_go.txt"),
+  col_names = FALSE
+)
+
 
 # Combine zygotic --------------------------------------------------------------
 ## All samples ----
-zygotic <- full_join(
-  zygotic_h2_1,
-  zygotic_h2_est, 
+zygotic_all_samples <- full_join(
+  zygotic,
+  zygotic_epi, 
   by = c("gene", "gene_symbol"),
-  suffix = c("", ".h2_est")) |> 
-  full_join(
-    zygotic_np, 
-    by = c("gene", "gene_symbol"),
-    suffix = c(".h2_1", ".np")) |> 
-  full_join(
-    zygotic_epi, 
-    by = c("gene", "gene_symbol"),
-    suffix = c("", ".epi")) |> 
-  select(-contains("v_res"),
-         -contains("f2"),
-         -contains("par")) |> 
-  dplyr::rename("t.epi" = "t",
-                "p_value.epi" = "p_value",
-                "v.h2_1" = "v") |> 
-  select(-heritability) |> 
-  filter(!(gene %in% genes_sex_specific)) |>
-  mutate(adj_p_value.epi = p.adjust(p_value.epi, method = "BH"),
-         adj_p_value_shapiro = p.adjust(p_value_shapiro, method = "BH")) |> 
-  mutate(normal = adj_p_value_shapiro > 0.05) |> 
-  mutate(pval_stab_h2_1_combined = ifelse(normal, p_value_stab.h2_1, p_value_stab.np),
-         pval_dir_h2_1_combined = ifelse(normal, p_value_dir.h2_1, p_value_dir.np),
-         pval_stab_h2_est_combined = ifelse(normal, p_value_stab.h2_est, p_value_stab.np),
-         pval_dir_h2_est_combined = ifelse(normal, p_value_dir.h2_est, p_value_dir.np)) |> 
-  mutate(adj_p_stab_h2_1 = p.adjust(pval_stab_h2_1_combined, method = "BH"),
-         adj_p_dir_h2_1 = p.adjust(pval_dir_h2_1_combined, method = "BH"),
-         adj_p_stab_h2_est = p.adjust(pval_stab_h2_est_combined, method = "BH"),
-         adj_p_dir_h2_est = p.adjust(pval_dir_h2_est_combined, method = "BH"))
+  suffix = c("", ".epi")) |> 
+  dplyr::rename("t.epi" = "t") |> 
+  filter(!(gene %in% genes_sex_specific)) 
 
 # Count the number of non-zero samples per gene
-zygotic_tally_all <- dat_raw |> 
+zygotic_tally_all_samples <- dat_raw |> 
   filter(stage == "zygotic",
          counts > 0) |> 
   group_by(gene, genotype) |> 
@@ -198,49 +145,36 @@ zygotic_tally_all <- dat_raw |>
   mutate(n_total = sum(n_F2, n_SK, n_VT))
 
 # Combine with tally
-zygotic_all <- left_join(
-  zygotic,
-  zygotic_tally_all,
-  by = "gene"
-)
+zygotic_all_samples_with_tally <- left_join(
+  zygotic_all_samples,
+  zygotic_tally_all_samples,
+  by = "gene") |> 
+  filter(n_total == 21) |> 
+  select(-starts_with("n_")) |>
+  mutate(padj.epi = p.adjust(p_value.epi, method = "BH"),
+         padj = p.adjust(p_value, method = "BH")) |> 
+  mutate(sig_dir = 
+           ifelse(padj < 0.05 & selection_type == "directional", TRUE, FALSE),
+         sig_stab = 
+           ifelse(padj < 0.05 & selection_type == "stabilizing", TRUE, FALSE)) |> 
+  mutate(selection_type = case_when(!sig_dir & !sig_stab ~ "neutral evolution",
+                                    .default = selection_type)) |> 
+  mutate(dir_dir = case_when(
+    selection_type == "directional" & mean_sk > mean_vt ~ "sk_high",
+    selection_type == "directional" & mean_sk < mean_vt ~ "vt_high"))
 
 
 ## Filtered samples ----
-zygotic_filt <- full_join(
-  zygotic_filt_h2_1,
-  zygotic_filt_h2_est, 
+zygotic_filt_samples <- full_join(
+  zygotic_filt,
+  zygotic_filt_epi, 
   by = c("gene", "gene_symbol"),
-  suffix = c("", ".h2_est")) |> 
-  full_join(
-    zygotic_filt_np, 
-    by = c("gene", "gene_symbol"),
-    suffix = c(".h2_1", ".np")) |> 
-  left_join(
-    zygotic_filt_epi, 
-    by = c("gene", "gene_symbol"),
-    suffix = c("", ".epi")) |> 
-  select(-contains("v_res"),
-         -contains("f2"),
-         -contains("par"))|> 
-  dplyr::rename("t.epi" = "t",
-                "p_value.epi" = "p_value",
-                "v.h2_1" = "v") |> 
-  select(-heritability) |> 
-  filter(!(gene %in% genes_sex_specific)) |> 
-  mutate(adj_p_value.epi = p.adjust(p_value.epi, method = "BH"),
-         adj_p_value_shapiro = p.adjust(p_value_shapiro, method = "BH")) |> 
-  mutate(normal = adj_p_value_shapiro > 0.05) |> 
-  mutate(pval_stab_h2_1_combined = ifelse(normal, p_value_stab.h2_1, p_value_stab.np),
-         pval_dir_h2_1_combined = ifelse(normal, p_value_dir.h2_1, p_value_dir.np),
-         pval_stab_h2_est_combined = ifelse(normal, p_value_stab.h2_est, p_value_stab.np),
-         pval_dir_h2_est_combined = ifelse(normal, p_value_dir.h2_est, p_value_dir.np)) |> 
-  mutate(adj_p_stab_h2_1 = p.adjust(pval_stab_h2_1_combined, method = "BH"),
-         adj_p_dir_h2_1 = p.adjust(pval_dir_h2_1_combined, method = "BH"),
-         adj_p_stab_h2_est = p.adjust(pval_stab_h2_est_combined, method = "BH"),
-         adj_p_dir_h2_est = p.adjust(pval_dir_h2_est_combined, method = "BH"))
+  suffix = c("", ".epi")) |> 
+  dplyr::rename("t.epi" = "t") |> 
+  filter(!(gene %in% genes_sex_specific))
   
 # Count the number of non-zero samples per gene
-zygotic_tally_filt <- dat_raw |> 
+zygotic_tally_filt_samples <- dat_raw |> 
   filter(stage == "zygotic",
          !(sample %in% outlier_zygotic_samples),
          counts > 0) |> 
@@ -256,68 +190,111 @@ zygotic_tally_filt <- dat_raw |>
 
 
 # Combine with tally
-zygotic_filt <- left_join(
-  zygotic_filt,
-  zygotic_tally_filt,
-  by = "gene"
-)
+zygotic_filt_samples_with_tally <- left_join(
+  zygotic_filt_samples,
+  zygotic_tally_filt_samples,
+  by = "gene") |> 
+  filter(n_total == 16) |> 
+  select(-starts_with("n_")) |>
+  mutate(padj.epi = p.adjust(p_value.epi, method = "BH"),
+         padj = p.adjust(p_value, method = "BH")) |> 
+  mutate(sig_dir = 
+           ifelse(padj < 0.05 & selection_type == "directional", TRUE, FALSE),
+         sig_stab = 
+           ifelse(padj < 0.05 & selection_type == "stabilizing", TRUE, FALSE)) |> 
+  mutate(selection_type = case_when(!sig_dir & !sig_stab ~ "neutral evolution",
+                                     .default = selection_type)) |> 
+  mutate(dir_dir = case_when(
+    selection_type == "directional" & mean_sk > mean_vt ~ "sk_high",
+    selection_type == "directional" & mean_sk < mean_vt ~ "vt_high"))
 
 # Put both together
-zygotic_all <- bind_rows(
+zygotic_all_and_filt_data <- bind_rows(
   list(
-    "TRUE" = zygotic_all,
-    "FALSE" = zygotic_filt),
+    "TRUE" = zygotic_all_samples_with_tally,
+    "FALSE" = zygotic_filt_samples_with_tally),
   .id = "include_outliers") |> 
   mutate(include_outliers = as.logical(include_outliers))
 
 # Save results
 saveRDS(
-  zygotic_all,
+  zygotic_all_and_filt_data,
   here::here("output/v_test/summary/zygotic.rds")
 )
 write_csv(
-  zygotic_all,
+  zygotic_all_and_filt_data,
   here::here("output/v_test/summary/zygotic.csv")
 )
 
 # Save files for go analysis
 write_tsv(
-  zygotic_all |> 
+  zygotic_all_and_filt_data |> 
     select(gene_symbol) |> 
     distinct(),
   here::here("output/go/zygotic_gene_set_go.txt"),
   col_names = FALSE
 )
 write_tsv(
-  zygotic_all |> 
+  zygotic_all_and_filt_data |> 
     filter(include_outliers) |> 
-    filter(adj_p_dir_h2_est < 0.05) |> 
+    filter(sig_dir) |> 
     select(gene_symbol),
-  here::here("output/go/zygotic_all_gene_sig_h2_est_go.txt"),
+  here::here("output/go/zygotic_all_dir_go.txt"),
   col_names = FALSE
 )
 write_tsv(
-  zygotic_all |> 
+  zygotic_all_and_filt_data |> 
     filter(!include_outliers) |> 
-    filter(adj_p_dir_h2_est < 0.05) |> 
+    filter(sig_dir) |> 
     select(gene_symbol),
-  here::here("output/go/zygotic_filt_gene_sig_h2_est_go.txt"),
+  here::here("output/go/zygotic_filt_dir_go.txt"),
   col_names = FALSE
 )
 write_tsv(
-  zygotic_all |> 
+  zygotic_all_and_filt_data |> 
     filter(include_outliers) |> 
-    filter(adj_p_dir_h2_1 < 0.05) |> 
+    filter(sig_stab) |> 
     select(gene_symbol),
-  here::here("output/go/zygotic_all_gene_sig_h2_1_go.txt"),
+  here::here("output/go/zygotic_all_stab_go.txt"),
   col_names = FALSE
 )
 write_tsv(
-  zygotic_all |> 
+  zygotic_all_and_filt_data |> 
     filter(!include_outliers) |> 
-    filter(adj_p_dir_h2_1 < 0.05) |> 
+    filter(sig_stab) |> 
     select(gene_symbol),
-  here::here("output/go/zygotic_filt_gene_sig_h2_1_go.txt"),
+  here::here("output/go/zygotic_filt_stab_go.txt"),
   col_names = FALSE
 )
-
+write_tsv(
+  zygotic_all_and_filt_data |> 
+    filter(include_outliers) |> 
+    filter(dir_dir == "sk_high") |> 
+    select(gene_symbol),
+  here::here("output/go/zygotic_dir_sk_high_go.txt"),
+  col_names = FALSE
+)
+write_tsv(
+  zygotic_all_and_filt_data |> 
+    filter(!include_outliers) |> 
+    filter(dir_dir == "sk_high") |> 
+    select(gene_symbol),
+  here::here("output/go/zygotic_filt_dir_sk_high_go.txt"),
+  col_names = FALSE
+)
+write_tsv(
+  zygotic_all_and_filt_data |> 
+    filter(include_outliers) |> 
+    filter(dir_dir == "vt_high") |> 
+    select(gene_symbol),
+  here::here("output/go/zygotic_dir_vt_high_go.txt"),
+  col_names = FALSE
+)
+write_tsv(
+  zygotic_all_and_filt_data |> 
+    filter(!include_outliers) |> 
+    filter(dir_dir == "vt_high") |> 
+    select(gene_symbol),
+  here::here("output/go/zygotic_filt_dir_vt_high_go.txt"),
+  col_names = FALSE
+)

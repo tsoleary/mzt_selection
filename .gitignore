@@ -11,5 +11,6 @@
 # Directories
 data/*
 output/*
+scratch/*
 
 # Specific files

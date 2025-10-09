@@ -24,7 +24,7 @@ outlier_zygotic_samples <- readRDS(
 )
 
 # Define values for epistasis calculations
-n_perm <- 20000
+n_perm <- 1
 set.seed(1)
 
 
@@ -42,12 +42,15 @@ results_maternal <- dat |>
                                   n_perm = n_perm))) |> 
   mutate(delta = map_dbl(res, "delta"),
          t = map_dbl(res, "t"),
-         p_value= map_dbl(res, "p_value"))
+         p_value = map_dbl(res, "p_value"),
+         mean_f2 = map_dbl(res, "mean_f2"),
+         mean_sk = map_dbl(res, "mean_sk"),
+         mean_vt = map_dbl(res, "mean_vt"))
 
 # Save
 saveRDS(
   results_maternal,
-  here::here("output/epistasis/maternal.rds")
+  here::here("output/epistasis/maternal_1.rds")
 )
 
 # Zygotic v-test ----
@@ -65,11 +68,14 @@ results_zygotic <- dat |>
                                 n_perm = n_perm))) |> 
   mutate(delta = map_dbl(res, "delta"),
          t = map_dbl(res, "t"),
-         p_value= map_dbl(res, "p_value"))
+         p_value= map_dbl(res, "p_value"),
+         mean_f2 = map_dbl(res, "mean_f2"),
+         mean_sk = map_dbl(res, "mean_sk"),
+         mean_vt = map_dbl(res, "mean_vt"))
 # Save
 saveRDS(
   results_zygotic, 
-  here::here("output/epistasis/zygotic.rds")
+  here::here("output/epistasis/zygotic_1.rds")
 )
 
 
@@ -88,10 +94,13 @@ results_zygotic_filt <- dat |>
                                 n_perm = n_perm))) |> 
   mutate(delta = map_dbl(res, "delta"),
          t = map_dbl(res, "t"),
-         p_value= map_dbl(res, "p_value"))
+         p_value= map_dbl(res, "p_value"),
+         mean_f2 = map_dbl(res, "mean_f2"),
+         mean_sk = map_dbl(res, "mean_sk"),
+         mean_vt = map_dbl(res, "mean_vt"))
 
 # Save
 saveRDS(
   results_zygotic_filt, 
-  here::here("output/epistasis/zygotic_filt.rds")
+  here::here("output/epistasis/zygotic_filt_1.rds")
 )
