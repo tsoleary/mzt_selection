@@ -627,40 +627,89 @@ zyg_uni_tab %>%
   fisher.test() |> 
   broom::tidy() # p = 0.000383 
 
+
+
 p_uni_bars <- bind_rows(list("maternal" = mat_uni_tab,
                              "zygotic" = zyg_uni_tab),
-                        .id = "stage") |> 
-  mutate(stage = factor(stage, levels = c("zygotic", "maternal"))) |> 
-  filter(unique) |> 
-  ggplot(aes(x = prop, 
-             y = stage,
-             fill = selection_type)) +
-  geom_col(position = "dodge",
+                        .id = "stage") |>
+  mutate(stage = factor(stage, levels = c("maternal", "zygotic")),
+         selection_type = factor(selection_type,
+                                 levels = c("directional", "neutral evolution", "stabilizing")),
+         unique = factor(unique,
+                         levels = c(FALSE, TRUE),
+                         labels = c("shared", "stage-specific")),
+         fill_var = factor(case_when(
+           unique == "stage-specific" & stage == "maternal" ~ "maternal-specific",
+           unique == "stage-specific" & stage == "zygotic" ~ "zygotic-specific",
+           TRUE ~ "shared"),
+           levels = c("maternal-specific", "zygotic-specific", "shared"))) |>
+  group_by(stage, selection_type) |>
+  mutate(prop_normalized = n / sum(n)) |>
+  ungroup() |>
+  ggplot(aes(x = n,
+             y = selection_type,
+             fill = fct_rev(fill_var))) +
+  geom_col(position = position_fill(),
            color = "grey80",
-           width = 0.8,
+           width = 0.9,
            alpha = 0.85) +
-  geom_text(aes(label = scales::percent(round(prop, digits = 3)),
-                 x = prop - 0.035),
-             size = 3.75,
-             position = position_dodge(width = 0.8),
-             color = rep(c("grey90", "grey20", "grey20"), 2),
-             show.legend = FALSE) +
+  geom_text(aes(label = scales::percent(prop_normalized, accuracy = 0.1)),
+            position = position_fill(vjust = 0.5),
+            size = 3.75,
+            color = "grey20",
+            show.legend = FALSE) +
   scale_x_continuous(position = "top",
-                     labels = scales::percent,
-                     expand = c(0, 0.0005)) +
-  scale_fill_manual(values = c("directional" = colors_selection[1], 
-                               "neutral evolution" = "grey80", 
-                               "stabilizing" = colors_selection[2]),
-                    breaks = c("stabilizing", "neutral evolution", "directional")) +
-  labs(title = "Proportion of stage-specific genes\nin each selection class") +
+                     labels = scales::percent) +
+  scale_fill_manual(values = c("maternal-specific" = colors_stage[1] |> colorspace::desaturate(0.25),
+                               "zygotic-specific" = colors_stage[2] |> colorspace::desaturate(0.25),
+                               "shared" = "grey95"),
+                    breaks = c("maternal-specific", "zygotic-specific", "shared"),
+                    labels = c("maternal-specific", "zygotic-specific", "shared")) +
+  facet_wrap(~ stage, ncol = 1) +
+  labs(title = "Stage-specificity of genes in each selection class") +
   theme_minimal(base_size = 14) +
-  theme(axis.text.y = element_text(size = 16),
+  theme(axis.text.y = element_text(size = 12),
         axis.title.y = element_blank(),
         axis.title.x = element_blank(),
         legend.title = element_blank(),
         legend.position = "bottom",
         legend.box.spacing = unit(2, "pt"),
         legend.margin = margin(0, 0, 0, 0))
+
+# p_uni_bars <- bind_rows(list("maternal" = mat_uni_tab,
+#                              "zygotic" = zyg_uni_tab),
+#                         .id = "stage") |> 
+#   mutate(stage = factor(stage, levels = c("zygotic", "maternal"))) |> 
+#   filter(unique) |> 
+#   ggplot(aes(x = prop, 
+#              y = stage,
+#              fill = selection_type)) +
+#   geom_col(position = "dodge",
+#            color = "grey80",
+#            width = 0.8,
+#            alpha = 0.85) +
+#   geom_text(aes(label = scales::percent(round(prop, digits = 3)),
+#                  x = prop - 0.035),
+#              size = 3.75,
+#              position = position_dodge(width = 0.8),
+#              color = rep(c("grey90", "grey20", "grey20"), 2),
+#              show.legend = FALSE) +
+#   scale_x_continuous(position = "top",
+#                      labels = scales::percent,
+#                      expand = c(0, 0.0005)) +
+#   scale_fill_manual(values = c("directional" = colors_selection[1], 
+#                                "neutral evolution" = "grey80", 
+#                                "stabilizing" = colors_selection[2]),
+#                     breaks = c("stabilizing", "neutral evolution", "directional")) +
+#   labs(title = "Proportion of stage-specific genes\nin each selection class") +
+#   theme_minimal(base_size = 14) +
+#   theme(axis.text.y = element_text(size = 16),
+#         axis.title.y = element_blank(),
+#         axis.title.x = element_blank(),
+#         legend.title = element_blank(),
+#         legend.position = "bottom",
+#         legend.box.spacing = unit(2, "pt"),
+#         legend.margin = margin(0, 0, 0, 0))
 
 
 # Compile fig. 1
@@ -691,13 +740,13 @@ cowplot::plot_grid(
 
 
 ggsave(
-  here::here("output/figs/final/figure_1.pdf"),
+  here::here("output/figs/final/figure_1_new.pdf"),
   width = 10,
   height = 9,
   units = "in"
 )
 ggsave(
-  here::here("output/figs/final/figure_1.svg"),
+  here::here("output/figs/final/figure_1_new.svg"),
   width = 10,
   height = 9,
   units = "in"
