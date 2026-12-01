@@ -104,7 +104,7 @@ results_zygotic_filt <- dat |>
 # Save
 saveRDS(
   results_zygotic_filt,
-  here::here("output/v_test/ygotic_filt.rds")
+  here::here("output/v_test/zygotic_filt.rds")
 )
 
 message("zygotic filtered done!")
