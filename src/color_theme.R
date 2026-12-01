@@ -18,6 +18,7 @@ colors_stage <- c(
 
 # Colors for stabilizing -- St. Mikes colors
 colors_selection <- c(
-  "#55318C", 
-  "#D6C682") |> 
-  colorspace::desaturate(amount = 0.5)
+  colorspace::desaturate("#55318C", amount = 0.5),
+  colorspace::desaturate("#D6C682", amount = 0.5) |> 
+    colorspace::darken(amount = 0.3)
+)
