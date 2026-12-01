@@ -6,6 +6,9 @@
 # Load libraries
 library(tidyverse)
 
+# Plot colors
+source(here::here("src/color_theme.R"))
+
 # Load data
 maternal <- readRDS(here::here("output/v_test/summary/maternal.rds")) 
 zygotic <- readRDS(here::here("output/v_test/summary/zygotic.rds")) |> 
@@ -24,7 +27,7 @@ zyg_hsps <- zygotic |>
   pull(gene_symbol) #|> length()
 
 # Amount of overlap
-intersect(mat_hsps, zyg_hsps) |> length()
+base::intersect(mat_hsps, zyg_hsps) |> length()
 
 union(mat_hsps, zyg_hsps) |> length()
 
@@ -49,12 +52,13 @@ mat <- maternal |>
   tally() |> 
   filter(!is.na(selection_type)) |> 
   group_by(selection_type) |> 
-  mutate(prop = n / sum(n))
+  mutate(prop = n / sum(n),
+         n_total = sum(n))
 
 maternal |> 
   full_join(hsps) |> 
   filter(HSP) |> 
-  filter(selection_type != "neutral evolution") |> 
+  filter(selection_type != "no detectable selection") |> 
   select(gene_symbol, selection_type, contains("mean")) |> 
   mutate(mean_sk/mean_vt) |> 
   arrange(selection_type)
@@ -79,7 +83,8 @@ zyg <- zygotic |>
   tally() |> 
   filter(!is.na(selection_type)) |> 
   group_by(selection_type) |>
-  mutate(prop = n / sum(n))
+  mutate(prop = n / sum(n),
+         n_total = sum(n))
 
 # Calculate Fisher's exact test of enrichment
 set.seed(1); zyg %>%
@@ -102,7 +107,7 @@ zyg |>
 zyg %>%
   filter(selection_type != "stabilizing") |> 
   mutate(selection_type = factor(selection_type,
-                                 levels = c("neutral evolution",
+                                 levels = c("no detectable selection",
                                             "directional"))) %>%
   xtabs(n ~ HSP + selection_type, data = .) |> 
   fisher.test() |> 
@@ -113,7 +118,8 @@ zyg %>%
 p_hsp_bar <- bind_rows(list("maternal" = mat,
                            "zygotic" = zyg),
                       .id = "stage") |> 
-  mutate(stage = factor(stage, levels = c("zygotic", "maternal"))) |> 
+  mutate(stage = factor(stage, levels = c("zygotic", "maternal"),
+                        labels = c("Stage 5", "Stage 2"))) |> 
   filter(HSP) |> 
   ggplot(aes(x = prop, 
            y = stage,
@@ -125,16 +131,25 @@ p_hsp_bar <- bind_rows(list("maternal" = mat,
   geom_text(aes(label = scales::percent(round(prop, digits = 3)),
                 x = prop - 0.0015),
             size = 3.25,
+            hjust = 1,
             position = position_dodge(width = 0.8),
             color = rep(c("grey90", "grey20", "grey20"), 2),
+            show.legend = FALSE) +
+  geom_text(aes(label = paste0(" (", scales::comma(n), "/",
+                               scales::comma(n_total), ")"),
+                x = prop - 0.0015),
+            size = 2.6,
+            hjust = 0,
+            position = position_dodge(width = 0.8),
+            color = "grey20",
             show.legend = FALSE) +
   scale_x_continuous(position = "top",
                      labels = scales::percent,
                      expand = c(0, 0.0005)) +
   scale_fill_manual(values = c("directional" = colors_selection[1], 
-                               "neutral evolution" = "grey80", 
+                               "no detectable selection" = "grey80", 
                                "stabilizing" = colors_selection[2]),
-                    breaks = c("stabilizing", "neutral evolution", "directional")) +
+                    breaks = c("stabilizing", "no detectable selection", "directional")) +
   labs(title = "Proportion of HSPs in each selection class") +
   theme_minimal(base_size = 14) +
   theme(axis.text.y = element_text(size = 16),
