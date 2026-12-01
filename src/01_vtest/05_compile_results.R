@@ -67,7 +67,7 @@ maternal_all_tally <- left_join(
            ifelse(padj < 0.05 & selection_type == "directional", TRUE, FALSE),
          sig_stab = 
            ifelse(padj < 0.05 & selection_type == "stabilizing", TRUE, FALSE)) |> 
-  mutate(selection_type = case_when(!sig_dir & !sig_stab ~ "neutral evolution",
+  mutate(selection_type = case_when(!sig_dir & !sig_stab ~ "no detectable selection",
                                     .default = selection_type)) |> 
   mutate(dir_dir = case_when(
     selection_type == "directional" & mean_sk > mean_vt ~ "sk_high",
@@ -157,7 +157,7 @@ zygotic_all_samples_with_tally <- left_join(
            ifelse(padj < 0.05 & selection_type == "directional", TRUE, FALSE),
          sig_stab = 
            ifelse(padj < 0.05 & selection_type == "stabilizing", TRUE, FALSE)) |> 
-  mutate(selection_type = case_when(!sig_dir & !sig_stab ~ "neutral evolution",
+  mutate(selection_type = case_when(!sig_dir & !sig_stab ~ "no detectable selection",
                                     .default = selection_type)) |> 
   mutate(dir_dir = case_when(
     selection_type == "directional" & mean_sk > mean_vt ~ "sk_high",
@@ -202,7 +202,7 @@ zygotic_filt_samples_with_tally <- left_join(
            ifelse(padj < 0.05 & selection_type == "directional", TRUE, FALSE),
          sig_stab = 
            ifelse(padj < 0.05 & selection_type == "stabilizing", TRUE, FALSE)) |> 
-  mutate(selection_type = case_when(!sig_dir & !sig_stab ~ "neutral evolution",
+  mutate(selection_type = case_when(!sig_dir & !sig_stab ~ "no detectable selection",
                                      .default = selection_type)) |> 
   mutate(dir_dir = case_when(
     selection_type == "directional" & mean_sk > mean_vt ~ "sk_high",
