@@ -5,14 +5,10 @@
 
 # Load libraries
 library(tidyverse)
-source(here::here("src/functions.R"))
 
-# Colors for plotting
-colors_genotypes <- c(
-  "#FFD100", 
-  "#154734", 
-  colorspace::desaturate("#8a8c1a", amount = 0.5)
-)
+# Plot colors
+source(here::here("src/color_theme.R"))
+source(here::here("src/functions.R"))
 
 
 # Directional selection -----
@@ -187,7 +183,7 @@ set.seed(5); p_stab <- dat |>
              alpha = 0.75,
              color = "grey80",
              size = 4) +
-  labs(title = "      Stablizing selection") +
+  labs(title = "      Stabilizing selection") +
   scale_fill_manual(values = colors_genotypes[c(3, 1, 2)]) +
   scale_color_manual(values = colors_genotypes[c(3, 1, 2)]) +
   scale_x_continuous(limits = c(-5, 5)) +
@@ -388,7 +384,8 @@ ggsave(
 p_box <- cowplot::plot_grid(
   p_dir_box,
   p_stab_box,
-  nrow = 1
+  nrow = 1,
+  labels = c("E", "F")
 )
 
 
@@ -408,19 +405,23 @@ ggsave(
   units = "in"
 )
 
-cowplot::plot_grid(
+sf_concept <- cowplot::plot_grid(
   p_den, 
   p_box,
   nrow = 2
 )
 
+saveRDS(sf_concept, here::here("output/figs/panels/sf_concept.rds"))
+
 ggsave(
+  plot = sf_concept,
   here::here("output/figs/conceptual/selection_test_box_density.svg"),
   height = 5,
   width = 6,
   units = "in"
 )
 ggsave(
+  plot = sf_concept,
   here::here("output/figs/conceptual/selection_test_box_density.png"),
   height = 5,
   width = 6,
