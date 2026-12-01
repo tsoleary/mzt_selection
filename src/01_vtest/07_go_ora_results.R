@@ -17,13 +17,14 @@ go <- fs::dir_ls(here::here("output/go/results/"),
   mutate(selection_type = ifelse(str_detect(group, "dir"), 
                         "directional", "stabilizing")) |> 
   mutate(stage = ifelse(str_detect(group, "mat"), 
-                        "maternal", "zygotic")) |> 
+                        "Stage 2", "Stage 5")) |> 
   mutate(filt = ifelse(str_detect(group, "filt"),
                        TRUE, FALSE)) |> 
   mutate(dir = case_when(str_detect(group, "vt") ~ "Vermont",
                          str_detect(group, "sk") ~ "St. Kitts",
                          .default = NA)) |> 
-  mutate(db = case_when(str_detect(group, "cc") ~ "CC",
+  mutate(db = case_when(str_detect(group, "_cc$") ~ "CC",
+                        str_detect(group, "_mf$") ~ "MF",
                          .default = "BP"))
 
 
@@ -37,14 +38,14 @@ write_csv(
   here::here("output/go/results/go_ora_results_combined.csv")
 )
 
-# Maternal & zygotic stabilizing & directional GO results ----------------------
+# Stage 2 & stage 5 stabilizing & directional GO results ----------------------
 
 # Plot go results 
 go_plot <- go |> 
-  filter(stage == "maternal" | filt) |> 
+  filter(stage == "Stage 2" | filt) |> 
   mutate(group = paste0(stage, " — ", selection_type)) |> 
   group_by(group) |> 
-  mutate(description = ifelse(db == "CC", paste0("CC: ", description), description)) |> 
+  mutate(description = ifelse(db != "BP", paste0(db, ": ", description), description)) |> 
   mutate(description = 
            fct_reorder(description, enrichmentRatio, .desc = FALSE)) |>  
   ungroup()
@@ -57,12 +58,13 @@ p_stab <- go_plot |>
              size = size, 
              fill = FDR)) +
   geom_point(shape = 21) +
-  scale_x_continuous(limits = c(1, 4.5), 
+  scale_x_continuous(limits = c(1, 6.5), 
                      name = "Enrichment ratio") +
   scale_fill_gradient(low = "firebrick", 
                       high = "grey90", 
                       limits = c(0, 0.1)) +
   scale_size_continuous(limits = c(20, 500)) +
+  scale_y_discrete(expand = expansion(add = 0.8)) +
   labs(size = "Gene set\nsize",
        title = "Stabilizing selection") +
   ggforce::facet_col(
@@ -92,14 +94,15 @@ prRNA_genes <- go |>
   strsplit(";")
 
 # Shared genes represented in this GO category
-prRNA_shared <- base::intersect(
-  prRNA_genes[[1]], 
-  prRNA_genes[[2]]
-)
+prRNA_shared <- if (length(prRNA_genes) > 1) {
+  base::intersect(prRNA_genes[[1]], prRNA_genes[[2]])
+} else {
+  character(0)
+}
 
 # Out of 18 and 10 genes there are no shared genes in this overrepresented GO 
 #  category
-prRNA_genes[[1]] |> length(); prRNA_genes[[2]] |> length()
+lengths(prRNA_genes)
 
 
 # Directional selection --------------------------------------------------------
@@ -112,15 +115,49 @@ p_vt <- go_plot |>
              size = size, 
              fill = FDR)) +
   geom_point(shape = 21) +
-  scale_x_continuous(limits = c(1, 11),
-                     breaks = 1:11,
+  scale_x_continuous(limits = c(1, 12),
+                     breaks = seq(2, 12, 2),
                      name = "Enrichment ratio") +
   scale_fill_gradient(low = "firebrick", 
                       high = "grey90", 
                       limits = c(0, 0.1)) +
   scale_size_continuous(limits = c(20, 500)) +
+  scale_y_discrete(expand = expansion(add = 0.8)) +
   labs(size = "Gene set\nsize",
        title = "Directional selection for higher in VT") +
+  ggforce::facet_col(
+    vars(stage),
+    scales = "free_y",
+    space = "free",
+    strip.position = "top") +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(size = 18, hjust = 0.5),
+    panel.spacing = unit(1, "lines"),
+    strip.text = element_text(size = 16),
+    axis.title.y = element_blank(),
+    strip.placement = "outside",
+    legend.position = "none")
+
+
+# St. Kitts higher
+p_sk <- go_plot |> 
+  filter(dir == "St. Kitts") |> 
+  ggplot(aes(enrichmentRatio, 
+             description, 
+             size = size, 
+             fill = FDR)) +
+  geom_point(shape = 21) +
+  scale_x_continuous(limits = c(1, 12),
+                     breaks = seq(2, 12, 2),
+                     name = "Enrichment ratio") +
+  scale_fill_gradient(low = "firebrick", 
+                      high = "grey90", 
+                      limits = c(0, 0.1)) +
+  scale_size_continuous(limits = c(20, 500)) +
+  scale_y_discrete(expand = expansion(add = 0.8)) +
+  labs(size = "Gene set\nsize",
+       title = "Directional selection for higher in SK") +
   ggforce::facet_col(
     vars(stage),
     scales = "free_y",
@@ -149,45 +186,49 @@ oamp_genes <- go |>
   strsplit(";")
 
 # Shared
-oamp_shared <- base::intersect(
-  oamp_genes[[1]], 
-  oamp_genes[[2]]
-) 
+oamp_shared <- if (length(oamp_genes) > 1) {
+  base::intersect(oamp_genes[[1]], oamp_genes[[2]])
+} else {
+  character(0)
+}
 
 # Out of 21 and 18 total genes they share 4 genes that are directionally 
 #   selected in both
-oamp_genes[[1]] |> length(); oamp_genes[[2]] |> length()
+lengths(oamp_genes)
 
 
 # Combine GO plot 
 p <- cowplot::plot_grid(
   p_stab,
   p_vt,
-  labels = c("A", "B"),
-  nrow = 2,
+  p_sk,
+  labels = c("A", "B", "C"),
+  nrow = 3,
   label_size = 18,
-  rel_heights = c(1.8, 1),
+  rel_heights = c(1.8, 1.15, 0.6),
   align = "v"
 )
-cowplot::plot_grid(
+sf_go <- cowplot::plot_grid(
   p,
   leg,
   nrow = 1,
   rel_widths = c(10, 1)
 )
 
-
+saveRDS(sf_go, here::here("output/figs/panels/sf_go.rds"))
 
 ggsave(
+  plot = sf_go,
   here::here("output/figs/go/sf_go_combined.pdf"),
   width = 8.5,
-  height = 7,
+  height = 10,
   units = "in"
 )
 ggsave(
+  plot = sf_go,
   here::here("output/figs/go/sf_go_combined.png"),
   width = 8.5,
-  height = 7,
+  height = 10,
   units = "in"
 )
 
