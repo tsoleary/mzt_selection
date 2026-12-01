@@ -3,6 +3,11 @@
 # TS O'Leary
 # ------------------------------------------------------------------------------
 
+# Stage naming -----------------------------------------------------------------
+# Sample IDs show stage: M = Bownes stage 2 (maternal), Z = Bownes stage 5
+# (zygotic). The manuscript uses stage 2 and stage 5 throughout. The code
+# sometimes labels maternal/zygotic which match the sample names
+
 # Load libraries
 library(tidyverse)
 library(tximport)
@@ -73,7 +78,13 @@ saveRDS(
   here::here("data/processed/counts/dds.rds")
 )
 
-# Save raw gene counts in long form -----
+# Save raw gene counts 
+counts(dds) |> 
+  as.data.frame() |> 
+  rownames_to_column("gene") |> 
+  write_csv(here::here("data/processed/counts/gene_counts_raw_salmon.csv"))
+
+# Save raw gene counts in long form 
 dat_raw <- counts(dds) |> 
   as.data.frame() |> 
   rownames_to_column("gene") |> 
@@ -89,9 +100,18 @@ saveRDS(
   here::here("data/processed/counts/dat_raw.rds")
 )
 
-# Save vst normalized gene counts in long form -----
-dat_norm <- vst(dds) |> 
-  assay() |> 
+# Variance-stabilizing transform 
+vst_mat <- vst(dds) |> 
+  assay()
+
+# Save vst counts as a wide matrix 
+vst_mat |> 
+  as.data.frame() |> 
+  rownames_to_column("gene") |> 
+  write_csv(here::here("data/processed/counts/gene_counts_vst_salmon.csv"))
+
+# Save vst normalized gene counts in long form 
+dat_norm <- vst_mat |> 
   as.data.frame() |> 
   rownames_to_column("gene") |> 
   pivot_longer(cols = contains("M") | contains("Z"),

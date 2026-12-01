@@ -114,7 +114,11 @@ res <- results(dds, name = "sex_male_vs_female") |>
 # Save these sex specific results
 saveRDS(
   res,
-  here::here("output/sex/DESeq2_sex_res.rds")
+  here::here("output/sex/deseq_sex_results.rds")
+)
+write_csv(
+  res,
+  here::here("output/sex/deseq_sex_results.csv")
 )
 
 # Count the number of sex-specific DEGs per chr
@@ -142,7 +146,7 @@ p_chr <- sex_degs_chr_tally |>
 # Save a per chr tally of DEGs
 saveRDS(
   sex_degs_chr_tally,
-  here::here("output/sex/genes_sex_specific.rds")
+  here::here("output/sex/sex_degs_chr_tally.rds")
 )
 
 # Genes that are sex specific

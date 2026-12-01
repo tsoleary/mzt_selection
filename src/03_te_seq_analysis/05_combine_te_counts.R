@@ -64,6 +64,7 @@ totals |>
             .by = c(stage, genotype))
 
 # Save
+write_csv(counts, file.path(out_dir, "gene_te_counts_raw_star.csv"))
 write_csv(te_counts, file.path(out_dir, "te_counts_matrix.csv"))
 write_csv(gene_counts, file.path(out_dir, "gene_counts_star.csv"))
 write_csv(sample_info, file.path(out_dir, "te_sample_info.csv"))

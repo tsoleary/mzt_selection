@@ -52,6 +52,16 @@ col_data <- sample_info |>
 combined <- combined[, rownames(col_data)]
 table(col_data$genotype, col_data$stage)
 
+# Normalized counts across all samples 
+DESeqDataSetFromMatrix(countData = combined,
+                       colData   = col_data,
+                       design    = ~ 1) |> 
+  estimateSizeFactors() |> 
+  counts(normalized = TRUE) |> 
+  as.data.frame() |> 
+  rownames_to_column("feature") |> 
+  write_csv(here::here("output/te/gene_te_counts_norm_star.csv"))
+
 # DEseq function for one comparison --------------------------------------------
 run_deseq <- function(samples, design, contrast, label) {
   cd <- col_data[samples, , drop = FALSE] |> droplevels()
@@ -89,7 +99,9 @@ res_all <- bind_rows(
   select(comparison, te_name, te_family, te_class, baseMean,
          log2FoldChange, lfcSE, pvalue, padj, n_samples)
 
-write_csv(res_all, here::here("output/te/deseq_te_results.csv"))
+res_all |> 
+  filter(comparison != "stage 5 vs stage 2") |> 
+  write_csv(here::here("output/te/deseq_te_results.csv"))
 
 # Count up the DE TEs ----------------------------------------------------------
 summary_tbl <- res_all |> 

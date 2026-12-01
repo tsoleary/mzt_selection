@@ -80,7 +80,7 @@ saveRDS(
 )
 write_csv(
   maternal_all_tally,
-  here::here("output/v_test/summary/maternal.csv")
+  here::here("output/v_test/summary/vtest_stage2.csv")
 )
 
 # Save files for go analysis
@@ -221,9 +221,19 @@ saveRDS(
   zygotic_all_and_filt_data,
   here::here("output/v_test/summary/zygotic.rds")
 )
+
+# Split the two stage 5 runs (w and w/o outliers) into separate data tables
 write_csv(
-  zygotic_all_and_filt_data,
-  here::here("output/v_test/summary/zygotic.csv")
+  zygotic_all_and_filt_data |> 
+    filter(!include_outliers) |> 
+    select(-include_outliers),
+  here::here("output/v_test/summary/vtest_stage5.csv")
+)
+write_csv(
+  zygotic_all_and_filt_data |> 
+    filter(include_outliers) |> 
+    select(-include_outliers),
+  here::here("output/v_test/summary/vtest_stage5_all_samples.csv")
 )
 
 # Save files for go analysis
