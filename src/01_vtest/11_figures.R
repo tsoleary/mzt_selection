@@ -39,7 +39,7 @@ p_gcn <- dat_norm |>
   scale_y_continuous(name = "Normalized counts") +
   scale_x_discrete(labels = c("St. Kitts", expression(F[2]),
                               "Vermont")) +
-  labs(title = "Directional selection in the germ cell nucleus genes") +
+  labs(title = "Directional selection in germ cell nucleus genes at stage 5") +
   theme_minimal(base_size = 14) +
   facet_wrap(~gene_symbol,
              scale = "free_y",
@@ -77,7 +77,7 @@ p_zyg_stab <- dat_norm |>
   scale_y_continuous(name = "Normalized counts") +
   scale_x_discrete(labels = c("St. Kitts", expression(F[2]),
                               "Vermont")) +
-  labs(title = "Canonical zygotic genes under stablizing selection") +
+  labs(title = "Stabilizing selection in canonical stage 5 genes") +
   theme_minimal(base_size = 14) +
   facet_wrap(~gene_symbol,
              scale = "free_y",
@@ -98,13 +98,13 @@ cowplot::plot_grid(
 )
 
 ggsave(
-  here::here("output/figs/final/gcn_dev.pdf"),
+  here::here("output/figs/pre_revision/gcn_dev.pdf"),
   height = 9,
   width = 7,
   units = "in"
 )
 ggsave(
-  here::here("output/figs/final/gcn_dev.svg"),
+  here::here("output/figs/pre_revision/gcn_dev.svg"),
   height = 9,
   width = 7,
   units = "in"
@@ -122,7 +122,8 @@ mat_TF_prop <- maternal |>
   group_by(selection_type, TF) |> 
   tally() |> 
   group_by(selection_type) |> 
-  mutate(prop = n/sum(n))
+  mutate(prop = n/sum(n),
+         n_total = sum(n))
 
 # Fishers
 set.seed(1); mat_TF_prop %>%
@@ -141,7 +142,8 @@ zyg_TF_prop <- zygotic |>
   group_by(selection_type, TF) |> 
   tally() |> 
   group_by(selection_type) |> 
-  mutate(prop = n/sum(n))
+  mutate(prop = n/sum(n),
+         n_total = sum(n))
 
 # Fishers
 set.seed(1); zyg_TF_prop %>%
@@ -169,7 +171,7 @@ zyg_TF_prop |>
 zyg_TF_prop %>%
   filter(selection_type != "stabilizing") |> 
   mutate(selection_type = factor(selection_type,
-                                 levels = c("neutral evolution",
+                                 levels = c("no detectable selection",
                                             "directional"))) %>%
   xtabs(n ~ TF + selection_type, data = .) |> 
   fisher.test() |> 
@@ -180,7 +182,8 @@ zyg_TF_prop %>%
 p_TF_bar <- bind_rows(list("maternal" = mat_TF_prop,
                "zygotic" = zyg_TF_prop),
           .id = "stage") |> 
-  mutate(stage = factor(stage, levels = c("zygotic", "maternal"))) |> 
+  mutate(stage = factor(stage, levels = c("zygotic", "maternal"),
+                        labels = c("Stage 5", "Stage 2"))) |> 
   filter(TF) |> 
   ggplot(aes(x = prop, 
            y = stage,
@@ -192,16 +195,25 @@ p_TF_bar <- bind_rows(list("maternal" = mat_TF_prop,
   geom_text(aes(label = scales::percent(round(prop, digits = 3)),
                  x = prop - 0.0075),
              size = 3.25,
+             hjust = 1,
              position = position_dodge(width = 0.8),
              color = rep(c("grey90", "grey20", "grey20"), 2),
+             show.legend = FALSE) +
+  geom_text(aes(label = paste0(" (", scales::comma(n), "/",
+                               scales::comma(n_total), ")"),
+                 x = prop - 0.0075),
+             size = 2.6,
+             hjust = 0,
+             position = position_dodge(width = 0.8),
+             color = "grey20",
              show.legend = FALSE) +
   scale_x_continuous(position = "top",
                      labels = scales::percent,
                      expand = c(0, 0.0005)) +
   scale_fill_manual(values = c("directional" = colors_selection[1], 
-                               "neutral evolution" = "grey80", 
+                               "no detectable selection" = "grey80", 
                                "stabilizing" = colors_selection[2]),
-                    breaks = c("stabilizing", "neutral evolution", "directional")) +
+                    breaks = c("stabilizing", "no detectable selection", "directional")) +
   labs(title = "Proportion of TFs in each selection class") +
   theme_minimal(base_size = 14) +
   theme(axis.text.y = element_text(size = 16),
@@ -244,7 +256,7 @@ p_TFs_stab <- dat_norm |>
   scale_y_continuous(name = "Normalized counts") +
   scale_x_discrete(labels = c("St. Kitts", expression(F[2]),
                               "Vermont")) +
-  labs(title = "Zygotic TFs under stabilizing selection") +
+  labs(title = "Stabilizing selection in stage 5 TFs") +
   theme_minimal(base_size = 14) +
   facet_wrap(~gene_symbol,
              scale = "free_y") +
@@ -276,7 +288,7 @@ p_TFs_dir <- dat_norm |>
   scale_y_continuous(name = "Normalized counts") +
   scale_x_discrete(labels = c("St. Kitts", expression(F[2]),
                               "Vermont")) +
-  labs(title = "Zygotic TFs under directional selection") +
+  labs(title = "Directional selection in stage 5 TFs") +
   theme_minimal(base_size = 14) +
   facet_wrap(~gene_symbol,
              scale = "free_y") +
@@ -295,14 +307,14 @@ cowplot::plot_grid(
 )
 
 ggsave(
-  here::here("output/figs/final/tfs.pdf"),
+  here::here("output/figs/pre_revision/tfs.pdf"),
   height = 9,
   width = 7,
   units = "in"
 )
 
 ggsave(
-  here::here("output/figs/final/tfs.svg"),
+  here::here("output/figs/pre_revision/tfs.svg"),
   height = 9,
   width = 7,
   units = "in"
@@ -354,7 +366,7 @@ cowplot::plot_grid(
 )
 
 ggsave(
-  here::here("output/figs/final/epi_fig5.pdf"),
+  here::here("output/figs/pre_revision/epi_fig5.pdf"),
   height = 9,
   width = 7,
   units = "in"
@@ -362,7 +374,7 @@ ggsave(
 
 
 ggsave(
-  here::here("output/figs/final/epi_fig5.svg"),
+  here::here("output/figs/pre_revision/epi_fig5.svg"),
   height = 9,
   width = 7,
   units = "in"
@@ -379,7 +391,7 @@ p_hsp_bar <- readRDS(here::here("output/figs/vignettes/hsps.rds"))
 maternal |> 
   full_join(hsps) |> 
   filter(HSP) |> 
-  filter(selection_type != "neutral evolution") |> 
+  filter(selection_type != "no detectable selection") |> 
   mutate(par_lfc = ifelse(selection_type == "directional", 
                           log2(mean_sk/mean_vt), NA)) |> 
   select(gene_symbol, selection_type, par_lfc) |> 
@@ -407,7 +419,7 @@ hsp_mat <- dat_norm |>
   scale_y_continuous(name = "Normalized counts") +
   scale_x_discrete(labels = c("St. Kitts", expression(F[2]),
                               "Vermont")) +
-  labs(title = "Maternal HSPs under directional selection") +
+  labs(title = "Directional selection in stage 2 HSPs") +
   theme_minimal(base_size = 14) +
   facet_wrap(~gene_symbol,
              scales = "free_y") +
@@ -440,7 +452,7 @@ hsp_zyg <- dat_norm |>
   scale_y_continuous(name = "Normalized counts") +
   scale_x_discrete(labels = c("St. Kitts", expression(F[2]),
                               "Vermont")) +
-  labs(title = "Zygotic HSPs under directional selection") +
+  labs(title = "Directional selection in stage 5 HSPs") +
   theme_minimal(base_size = 14) +
   facet_wrap(~gene_symbol,
              scales = "free_y") +
@@ -467,15 +479,23 @@ cowplot::plot_grid(
 )
 
 ggsave(
-  here::here("output/figs/final/hsp.pdf"),
+  here::here("output/figs/pre_revision/hsp.pdf"),
   height = 9,
   width = 7,
   units = "in"
 )
 ggsave(
-  here::here("output/figs/final/hsp.svg"),
+  here::here("output/figs/pre_revision/hsp.svg"),
   height = 9,
   width = 7,
   units = "in"
 )
 
+# Save panels for the final figures ----
+saveRDS(p_gcn, here::here("output/figs/panels/p_gcn.rds"))
+saveRDS(p_zyg_stab, here::here("output/figs/panels/p_zyg_stab.rds"))
+saveRDS(p_TFs_stab, here::here("output/figs/panels/p_TFs_stab.rds"))
+saveRDS(p_TFs_dir, here::here("output/figs/panels/p_TFs_dir.rds"))
+saveRDS(p_epi_genes, here::here("output/figs/panels/p_epi_genes.rds"))
+saveRDS(hsp_mat, here::here("output/figs/panels/hsp_mat.rds"))
+saveRDS(hsp_zyg, here::here("output/figs/panels/hsp_zyg.rds"))
