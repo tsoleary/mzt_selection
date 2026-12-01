@@ -7,6 +7,9 @@
 library(tidyverse)
 library(DESeq2)
 
+# Plot colors
+source(here::here("src/color_theme.R"))
+
 # Load data
 dat_raw <- readRDS(
   here::here("data/processed/counts/dat_raw.rds")
@@ -173,7 +176,8 @@ dat_tally_counts <- dat_raw |>
   full_join(sample_table) |> 
   arrange(stage, generation, genotype) |> 
   mutate(stage = factor(stage, 
-                        levels = c("maternal", "zygotic")),
+                        levels = c("maternal", "zygotic"),
+                        labels = c("Stage 2", "Stage 5")),
          genotype = factor(genotype, 
                            levels = c("St. Kitts", "Vermont", "F2"))) |> 
   arrange(desc(stage), desc(genotype))
@@ -273,7 +277,7 @@ p_m_gene_hist <- dat_raw |>
   scale_x_continuous(transform = "log10",
                      breaks = c(1, 10, 100, 1000, 10000, 100000, 1000000),
                      labels = c("1", "10", "100", "1,000", "10k", "100k", "1M"),
-                     name = "Sum of counts across all maternal samples")
+                     name = "Sum of counts across all Stage 2 samples")
 
 dat_raw |> 
   filter(stage == "maternal") |> 
@@ -296,7 +300,7 @@ p_z_gene_hist <- dat_raw |>
   scale_x_continuous(transform = "log10",
                      breaks = c(1, 10, 100, 1000, 10000, 100000, 1000000),
                      labels = c("1", "10", "100", "1,000", "10k", "100k", "1M"),
-                     name = "Sum of counts across all zygotic samples")
+                     name = "Sum of counts across all Stage 5 samples")
 dat_raw |> 
   filter(stage == "zygotic") |> 
   group_by(gene) |> 
@@ -389,28 +393,39 @@ dat_pca <- as_tibble(pca_fit$x, rownames = "sample") |>
   left_join(sample_table, by = "sample")
 
 # Plot the first two principle components
-colors_genotypes <- c("#FFD100", "#154734", 
-                      colorspace::desaturate("#8a8c1a", amount = 0.5))
-
 # Plot PCA!
 p_pca <- dat_pca |> 
   mutate(genotype = factor(genotype, 
-                           levels = c("St. Kitts", "Vermont", "F2"))) |> 
+                           levels = c("St. Kitts", "Vermont", "F2")),
+         stage = factor(stage,
+                        levels = c("maternal", "zygotic"),
+                        labels = c("Stage 2", "Stage 5"))) |> 
   ggplot() +
-  geom_point(aes(x = PC1,
+  geom_point(data = ~ dplyr::filter(.x, !(PC1 < 0 & stage == "Stage 5")),
+             aes(x = PC1,
                  y = PC2,
                  shape = stage, 
                  fill = genotype),
              color = "grey50",
              size = 4,
              alpha = 0.8) +
+  geom_point(data = ~ dplyr::filter(.x, PC1 < 0 & stage == "Stage 5"),
+             aes(x = PC1,
+                 y = PC2,
+                 shape = stage,
+                 fill = genotype),
+             color = "firebrick",
+             size = 4,
+             stroke = 1.2,
+             alpha = 0.8,
+             show.legend = FALSE) +
   scale_shape_manual(values = c(21, 24)) +
-  scale_fill_manual(values = 
-                      c("#FFD100", "#154734", colorspace::desaturate("#8a8c1a", amount = 0.5))) +
+  scale_fill_manual(values = colors_genotypes) +
   scale_x_continuous(name = paste0("PC 1 (", pc_var_exp[1], ")")) +
   scale_y_continuous(name = paste0("PC 2 (", pc_var_exp[2], ")")) +
   theme_minimal() +
-  theme(legend.title = element_blank()) + 
+  theme(legend.title = element_blank(),
+        aspect.ratio = 1) + 
   guides(fill = 
            guide_legend(
              override.aes = list(shape  = c(21, 21, 21), color = NA)))
@@ -418,7 +433,7 @@ p_pca <- dat_pca |>
 pca_all <- cowplot::plot_grid(
   p_pca, p_scree,
   nrow = 1,
-  rel_widths = c(2.5, 1),
+  rel_widths = c(1.5, 1),
   labels = c("A", "B")
 )
 
@@ -478,13 +493,13 @@ dat_pca <- as_tibble(pca_fit$x, rownames = "sample") |>
   left_join(sample_table, by = "sample")
 
 # Plot the first two principle components
-colors_genotypes <- c("#FFD100", "#154734", 
-                      colorspace::desaturate("#8a8c1a", amount = 0.5))
-
 # Plot PCA!
 p_pca <- dat_pca |> 
   mutate(genotype = factor(genotype, 
-                           levels = c("St. Kitts", "Vermont", "F2"))) |> 
+                           levels = c("St. Kitts", "Vermont", "F2")),
+         stage = factor(stage,
+                        levels = c("maternal", "zygotic"),
+                        labels = c("Stage 2", "Stage 5"))) |> 
   ggplot() +
   geom_point(aes(x = PC1,
                  y = PC2,
@@ -494,29 +509,32 @@ p_pca <- dat_pca |>
              size = 4,
              alpha = 0.8) +
   scale_shape_manual(values = c(21, 24)) +
-  scale_fill_manual(values = 
-                      c("#FFD100", "#154734", colorspace::desaturate("#8a8c1a", amount = 0.5))) +
+  scale_fill_manual(values = colors_genotypes) +
   scale_x_continuous(name = paste0("PC 1 (", pc_var_exp[1], ")")) +
   scale_y_continuous(name = paste0("PC 2 (", pc_var_exp[2], ")")) +
-  theme_minimal() +
-  theme(legend.title = element_blank()) + 
+  labs(title = "Principal component analysis") +
+  theme_minimal(base_size = 14) +
+  theme(legend.title = element_blank(),
+        aspect.ratio = 1) + 
   guides(fill = 
            guide_legend(
              override.aes = list(shape  = c(21, 21, 21), color = NA)))
 
+saveRDS(p_pca, here::here("output/figs/panels/p_pca_filt.rds"))
+
 pca_filt <- cowplot::plot_grid(
   p_pca, p_scree,
   nrow = 1,
-  rel_widths = c(2.5, 1),
+  rel_widths = c(1.5, 1),
   labels = c("C", "D")
 )
 
 
-sf2 <- cowplot::plot_grid(
-  pca_all,
-  pca_filt,
-  nrow = 2
-)
+saveRDS(pca_filt, here::here("output/figs/panels/pca_filt.rds"))
+
+sf2 <- pca_all
+
+saveRDS(sf2, here::here("output/figs/panels/sf2.rds"))
 
 ggsave(
   plot = sf2,
@@ -577,7 +595,10 @@ pc_var_exp <- pca_fit |>
 
 p_pca <- dat_pca |> 
   mutate(genotype = factor(genotype, 
-                           levels = c("St. Kitts", "Vermont", "F2"))) |> 
+                           levels = c("St. Kitts", "Vermont", "F2")),
+         stage = factor(stage,
+                        levels = c("maternal", "zygotic"),
+                        labels = c("Stage 2", "Stage 5"))) |> 
   ggplot() +
   geom_point(aes(x = PC1,
                  y = PC2,
@@ -587,20 +608,20 @@ p_pca <- dat_pca |>
              size = 4,
              alpha = 0.8) +
   scale_shape_manual(values = c(21, 24)) +
-  scale_fill_manual(values = 
-                      c("#FFD100", "#154734", colorspace::desaturate("#8a8c1a", amount = 0.5))) +
+  scale_fill_manual(values = colors_genotypes) +
   scale_x_continuous(name = paste0("PC 1 (", pc_var_exp[1], ")")) +
   scale_y_continuous(name = paste0("PC 2 (", pc_var_exp[2], ")")) +
   theme_minimal() +
-  theme(legend.title = element_blank()) + 
+  theme(legend.title = element_blank(),
+        aspect.ratio = 1) + 
   guides(fill = 
            guide_legend(
              override.aes = list(shape  = c(21, 21, 21), color = NA)))
 
 pca_mat <- cowplot::plot_grid(
-  p_pca, p_scree,
+  p_pca + theme(legend.position = "none"), p_scree,
   nrow = 1,
-  rel_widths = c(2.5, 1),
+  rel_widths = c(1.5, 1),
   labels = c("A", "B")
 )
 
@@ -646,30 +667,43 @@ dat_pca <- as_tibble(pca_fit$x, rownames = "sample") |>
 
 p_pca <- dat_pca |> 
   mutate(genotype = factor(genotype, 
-                           levels = c("St. Kitts", "Vermont", "F2"))) |> 
+                           levels = c("St. Kitts", "Vermont", "F2")),
+         stage = factor(stage,
+                        levels = c("maternal", "zygotic"),
+                        labels = c("Stage 2", "Stage 5"))) |> 
   ggplot() +
-  geom_point(aes(x = PC1,
+  geom_point(data = ~ dplyr::filter(.x, !(sample %in% outlier_zygotic_samples)),
+             aes(x = PC1,
                  y = PC2,
                  shape = stage, 
                  fill = genotype),
              color = "grey50",
              size = 4,
              alpha = 0.8) +
+  geom_point(data = ~ dplyr::filter(.x, sample %in% outlier_zygotic_samples),
+             aes(x = PC1,
+                 y = PC2,
+                 shape = stage,
+                 fill = genotype),
+             color = "firebrick",
+             size = 4,
+             stroke = 1.2,
+             alpha = 0.8) +
   scale_shape_manual(values = c(24)) +
-  scale_fill_manual(values = 
-                      c("#FFD100", "#154734", colorspace::desaturate("#8a8c1a", amount = 0.5))) +
+  scale_fill_manual(values = colors_genotypes) +
   scale_x_continuous(name = paste0("PC 1 (", pc_var_exp[1], ")")) +
   scale_y_continuous(name = paste0("PC 2 (", pc_var_exp[2], ")")) +
   theme_minimal() +
-  theme(legend.title = element_blank()) + 
+  theme(legend.title = element_blank(),
+        aspect.ratio = 1) + 
   guides(fill = 
            guide_legend(
              override.aes = list(shape  = c(21, 21, 21), color = NA)))
 
 pca_zyg_all <- cowplot::plot_grid(
-  p_pca, p_scree,
+  p_pca + theme(legend.position = "none"), p_scree,
   nrow = 1,
-  rel_widths = c(2.5, 1),
+  rel_widths = c(1.5, 1),
   labels = c("C", "D")
 )
 
@@ -714,7 +748,10 @@ dat_pca <- as_tibble(pca_fit$x, rownames = "sample") |>
 
 p_pca <- dat_pca |> 
   mutate(genotype = factor(genotype, 
-                           levels = c("St. Kitts", "Vermont", "F2"))) |> 
+                           levels = c("St. Kitts", "Vermont", "F2")),
+         stage = factor(stage,
+                        levels = c("maternal", "zygotic"),
+                        labels = c("Stage 2", "Stage 5"))) |> 
   ggplot() +
   geom_point(aes(x = PC1,
                  y = PC2,
@@ -724,30 +761,43 @@ p_pca <- dat_pca |>
              size = 4,
              alpha = 0.8) +
   scale_shape_manual(values = c(24)) +
-  scale_fill_manual(values = 
-                      c("#FFD100", "#154734", colorspace::desaturate("#8a8c1a", amount = 0.5))) +
+  scale_fill_manual(values = colors_genotypes) +
   scale_x_continuous(name = paste0("PC 1 (", pc_var_exp[1], ")")) +
   scale_y_continuous(name = paste0("PC 2 (", pc_var_exp[2], ")")) +
   theme_minimal() +
-  theme(legend.title = element_blank()) + 
+  theme(legend.title = element_blank(),
+        aspect.ratio = 1) + 
   guides(fill = 
            guide_legend(
              override.aes = list(shape  = c(21, 21, 21), color = NA)))
 
 pca_zyg_filt <- cowplot::plot_grid(
-  p_pca, p_scree,
+  p_pca + theme(legend.position = "none"), p_scree,
   nrow = 1,
-  rel_widths = c(2.5, 1),
+  rel_widths = c(1.5, 1),
   labels = c("E", "F")
 )
 
 
-sf3 <- cowplot::plot_grid(
-  pca_mat,
-  pca_zyg_all,
-  pca_zyg_filt,
-  nrow = 3
+legend_pca <- cowplot::get_legend(
+  p_pca +
+    guides(shape = "none") +
+    theme(legend.position = "bottom")
 )
+
+sf3 <- cowplot::plot_grid(
+  legend_pca,
+  cowplot::plot_grid(
+    pca_mat,
+    pca_zyg_all,
+    pca_zyg_filt,
+    nrow = 3
+  ),
+  nrow = 2,
+  rel_heights = c(0.06, 1)
+)
+
+saveRDS(sf3, here::here("output/figs/panels/sf3.rds"))
 
 ggsave(
   plot = sf3,
