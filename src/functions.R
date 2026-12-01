@@ -12,7 +12,7 @@
 # Outputs: 
 #   obs_kw: observed Kruskal-Wallis test statistic
 #   p_value: of K-W test
-#   selection_type: directional or stablizing
+#   selection_type: directional or stabilizing
 #   med_par_spread: Median parental spread
 #   med_f2_spread: median F2 spread
 #   null_kw: permuted Kruskal-Wallis test statistics
@@ -26,14 +26,10 @@ v_test_nonparametric <- function(parent1,
   F2_mean <- mean(F2)
   spread_F2 <- abs(F2 - F2_mean)
   
-  ### Calculate spread of parental lines via all non-repeating pairings ----
-  m <- length(parent1)
-  spread_par <- unlist(lapply(seq_len(m), function(k) {
-    idx2 <- ((seq_len(m) + k - 2) %% m) + 1
-    p1_k <- parent1
-    p2_k <- parent2[idx2]
-    pair_m <- (p1_k + p2_k) / 2
-    c(abs(p1_k - pair_m), abs(p2_k - pair_m))
+  ### Calculate spread of parental lines via all cross-line pairings ----
+  spread_par <- unlist(lapply(seq_along(parent1), function(i) {
+    pair_m <- (parent1[i] + parent2) / 2
+    c(abs(parent1[i] - pair_m), abs(parent2 - pair_m))
   }))
   
   # Observed KW statistic comparing two distributions
