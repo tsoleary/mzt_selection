@@ -189,7 +189,7 @@ p_violin <- res_plot |>
   theme(legend.position = "none")
 
 
-cowplot::plot_grid(
+sf_sex <- cowplot::plot_grid(
   p_msl_sxl,
   p_violin,
   p_chr,
@@ -198,13 +198,17 @@ cowplot::plot_grid(
   labels = c("A", "B", "C")
 )
 
+saveRDS(sf_sex, here::here("output/figs/panels/sf_sex.rds"))
+
 ggsave(
+  plot = sf_sex,
   here::here("output/figs/sex/sf4.pdf"),
   width = 8,
   height = 3,
   units = "in"
 )
 ggsave(
+  plot = sf_sex,
   here::here("output/figs/sex/sf4.png"),
   width = 8,
   height = 3,
